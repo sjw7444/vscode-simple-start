@@ -1,3 +1,5 @@
+import { randomBytes } from 'crypto';
+import * as path from 'path';
 import * as vscode from 'vscode';
 
 const extensionId = 'simple-start';
@@ -5,6 +7,7 @@ const configSection = 'simpleStart';
 const projectsRootSetting = 'projectsRoot';
 const openOnStartupSetting = 'openOnStartup';
 const applicationIconMapSetting = 'applicationIconMap';
+const maxWalkEntries = 5000;
 
 let startPagePanel: vscode.WebviewPanel | undefined;
 const projectIconCache = new Map<string, string | null>();
@@ -226,6 +229,13 @@ function clearProjectIconCache(): void {
 
 async function openProjectFolder(projectPath: string): Promise<void> {
 	const projectUri = vscode.Uri.file(projectPath);
+
+	// Only open folders that sit directly inside the configured projects root.
+	const rootPath = getProjectsRoot();
+	if (!rootPath || !isSamePath(path.dirname(path.resolve(projectUri.fsPath)), path.resolve(rootPath))) {
+		void vscode.window.showErrorMessage('The selected folder is not inside the configured projects root.');
+		return;
+	}
 
 	try {
 		const stat = await vscode.workspace.fs.stat(projectUri);
@@ -693,14 +703,19 @@ function escapeHtml(value: string): string {
 }
 
 function getNonce(): string {
-	const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-	let nonce = '';
+	return randomBytes(16).toString('base64');
+}
 
-	for (let index = 0; index < 16; index += 1) {
-		nonce += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
-	}
+function isSamePath(left: string, right: string): boolean {
+	return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
+}
 
-	return nonce;
+function isStrictlyInside(parentUri: vscode.Uri, childUri: vscode.Uri): boolean {
+	const relativePath = path.relative(parentUri.fsPath, childUri.fsPath);
+	return relativePath.length > 0
+		&& relativePath !== '..'
+		&& !relativePath.startsWith(`..${path.sep}`)
+		&& !path.isAbsolute(relativePath);
 }
 
 function getProjectInitial(name: string): string {
@@ -997,6 +1012,11 @@ async function resolveIconCandidate(projectUri: vscode.Uri, candidatePath: strin
 	}
 
 	const candidateUri = vscode.Uri.joinPath(projectUri, ...normalizedPath.split('/'));
+	// Paths come from files inside the project (package.json, settings), so keep them inside it.
+	if (!isStrictlyInside(projectUri, candidateUri)) {
+		return undefined;
+	}
+
 	if (normalizedPath.toLowerCase().endsWith('.appiconset')) {
 		if (!await isDirectory(candidateUri)) {
 			return undefined;
@@ -1250,11 +1270,24 @@ async function walkDirectoryTree(
 		'.idea',
 		'.vscode',
 		'coverage',
-		'.turbo'
+		'.turbo',
+		'Pods',
+		'DerivedData',
+		'.build',
+		'.gradle',
+		'.dart_tool',
+		'.venv',
+		'venv',
+		'__pycache__',
+		'target',
+		'vendor'
 	]);
 
+	// Cap the work done per project so a huge folder cannot stall the start page.
+	let remainingEntries = maxWalkEntries;
+
 	const walk = async (currentUri: vscode.Uri, depth: number): Promise<void> => {
-		if (depth > maxDepth) {
+		if (depth > maxDepth || remainingEntries <= 0) {
 			return;
 		}
 
@@ -1266,6 +1299,12 @@ async function walkDirectoryTree(
 		}
 
 		for (const [entryName, entryType] of entries) {
+			if (remainingEntries <= 0) {
+				return;
+			}
+
+			remainingEntries -= 1;
+
 			if (entryType === vscode.FileType.Directory && skipDirectoryNames.has(entryName)) {
 				continue;
 			}
@@ -1446,7 +1485,7 @@ async function selectIconFromContentsJson(iconSetUri: vscode.Uri): Promise<vscod
 
 		for (const filename of filenames) {
 			const iconUri = vscode.Uri.joinPath(iconSetUri, filename);
-			if (await isFile(iconUri)) {
+			if (isStrictlyInside(iconSetUri, iconUri) && await isFile(iconUri)) {
 				return iconUri;
 			}
 		}
