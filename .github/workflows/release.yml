@@ -91,6 +91,8 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     needs: [validate, build]
+    # Only v*.*.* tags may deploy to this environment (set in the repo's settings).
+    environment: release
     permissions:
       contents: read
     env:
