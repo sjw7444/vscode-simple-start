@@ -21,7 +21,7 @@ When you launch VS Code with no folder/workspace open, it can show a fast projec
 
 - Visual Studio Marketplace: <https://marketplace.visualstudio.com/items?itemName=ElectricPants.simple-start>
 - Open VSX: <https://open-vsx.org/extension/ElectricPants/simple-start>
-- Local `.vsix`: `simple-start-0.0.1.vsix` in this repository root
+- Local `.vsix`: download it from [GitHub Releases](https://github.com/sjw7444/vscode-simple-start/releases)
 
 Including install links keeps onboarding fast and helps users choose the right channel for VS Code, Cursor, and other Open VSX-compatible editors.
 
