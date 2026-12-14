@@ -129,10 +129,12 @@ Publish scripts:
 - `npm run publish:vsce`
 - `npm run publish:ovsx`
 
-Required secrets for CI release workflow:
+The CI release workflow (`.github/workflows/release.yml`) publishes with trusted publishing, so it needs no stored tokens. Pushing a `v*.*.*` tag runs it in the `release` environment. Both registries trust the repository `sjw7444/vscode-simple-start`, the workflow file `release.yml` and the environment `release`:
 
-- `VSCE_PAT`
-- `OVSX_PAT`
+- Visual Studio Marketplace: publisher `ElectricPants` → **Trusted Publishing** tab
+- Open VSX: **Settings → Trusted Publishers**, namespace `ElectricPants`
+
+If you rename the workflow file or the environment, update both registrations.
 
 ## Compatibility
 

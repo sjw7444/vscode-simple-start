@@ -95,6 +95,9 @@ jobs:
     environment: release
     permissions:
       contents: read
+      # Lets the job request a GitHub OIDC token, which each registry exchanges
+      # for a short-lived publishing token. No stored tokens are used.
+      id-token: write
     env:
       TAG_VERSION: ${{ needs.validate.outputs.tag_version }}
 
@@ -119,17 +122,14 @@ jobs:
         with:
           name: vsix
 
-      # vsce reads VSCE_PAT and ovsx reads OVSX_PAT from the environment,
-      # so the tokens never appear on a command line.
+      # Trusted publishing: the Marketplace and Open VSX each trust this repo,
+      # this workflow file and the release environment. Don't set VSCE_PAT or
+      # OVSX_PAT here: ovsx would use a token instead of trusted publishing.
       - name: Publish to Visual Studio Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: npx vsce publish --packagePath "simple-start-${TAG_VERSION}.vsix"
+        run: npx vsce publish --oidc --packagePath "simple-start-${TAG_VERSION}.vsix"
 
       - name: Publish to Open VSX
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: npx ovsx publish --packagePath "simple-start-${TAG_VERSION}.vsix"
+        run: npx ovsx publish --trusted-publishing --packagePath "simple-start-${TAG_VERSION}.vsix"
 
   github-release:
     runs-on: ubuntu-latest
